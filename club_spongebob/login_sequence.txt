@@ -1,0 +1,7 @@
+CLIENT <---- net_ready  ---- SERVER
+CLIENT ----- login      ---> SERVER
+CLIENT <---- login      ---- SERVER
+CLIENT <---- add_player ---- SERVER
+CLIENT <---- add_player ---- SERVER
+CLIENT <---- add_player ---- SERVER
+CLIENT <---- add_player ---- SERVER

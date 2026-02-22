@@ -1,0 +1,20 @@
+
+
+        #spongebob2 = spongebob.copy()
+        #random.seed(ply.username)
+
+        #color = (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255), 255)
+        #spongebob2.fill(color, special_flags=pygame.BLEND_RGBA_MIN)
+
+
+        #if ply == LOCALPLAYER:
+        #    pygame.draw.circle(screen, (0, 165, 255), (x, y+25), 25, width=5)
+
+        #ox = spongebob.get_width() // 2
+        #oy = spongebob.get_height() // 2
+
+        #screen.blit(spongebob, (x - ox, y - oy))
+
+        #_, _, username_width, _ = username_font.get_rect(ply.username)
+
+        #username_font.render_to(screen, (x - username_width // 2, y + oy), ply.username, (0, 0, 0))

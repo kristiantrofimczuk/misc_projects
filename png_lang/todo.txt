@@ -1,0 +1,4 @@
+The SET operation doesn't pop off the value stack, but it does pop off the name stack.
+TODO: figure this out
+
+NOTE: temporarily making it so that SET pops off the value stack, for now.

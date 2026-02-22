@@ -1,0 +1,81 @@
+Program ROM -> Instruction Decoder -> CPU
+
+CPU -> RAM
+CPU <---> Registers
+
+CPU -> Bot:
+  The bot code has an internal string which can be appended to multiple times before being sent
+  The bot code has two internal queues called the "Unfinished Strings" queue and the "Pending Values" queue
+  
+  The bot player is holding a book whose name is the name of the program
+  Each page contains a different string
+  The strings can contain format specifiers, e.g. "A + B = {d}"
+  The first character of the string determines whether brackets should be interpreted that way or not:
+    "fA + B = {d}" -> "A + B = 5"
+    "-A + B = {d}" -> "A + B = {d}"
+
+  The bot is constantly scanning for the following outputs, presented in binary with lamps:
+    A 9 bit value called "Append String":
+      1 bit called the "notifier"
+      8 bits called the "index"
+
+    A 9 bit value called "Enqueue Value":
+      1 bit called the "notifier"
+      8 bits called the "value"
+
+    An 8 bit value called "Append Character":
+      1 bit called the "notifier"
+      7 bits called the "character"
+
+    A 1 bit value called "Send":
+      1 bit called the "notifier"
+
+  Each of these outputs has a bit called the notifier, which simply tells the bot that that output wants to be read.
+  If multiple notifiers are active simultaneously, the bot should send an error message, reset the CPU, and the program controlling the bot should halt.
+
+  When Append String notifies, this happens:
+    The bot navigates to the page specified by the index plus one,
+    If the contents of the page DO NOT contain format specifiers, either because the page begins with "-" or because the page begins with "f" but does not contain specifiers:
+      The bot appends the contents of the page, excluding the first character, to the internal string
+
+    If the contents of the page DO contain format specifiers:
+      The contents can't be added to the internal string immediately, it needs to wait for values first:
+        The contents, or a data structure encoding the contents, are enqueued in the Unfinished Strings queue
+  
+  When Enqueue Value notifies:
+    The value, or a data structure encoding the value, is enqueued in the Pending Values queue
+    A check is then performed:
+      Let the head of the Unfinished Strings queue be called H
+      Let the number of format specifiers in H be called nH
+      
+      Let the length of the Pending Values queue be called L
+
+      If L is greater than or equal to nH:
+      	Dequeue H from Unfinished Strings
+	Dequeue nH values from Pending Values
+
+	For each format specifier in H and for each value that was dequeued from Pending Values respectively, replace the format specifier in the string with a representation of the value. The representation is calculated according to the rules in FORMAT SPECIFIERS
+
+  When Append Character notifies:
+    The ASCII character represented by the 7 bits is appended to the internal string
+
+  When Send notifies:
+    The internal string is sent in chat
+    The internal string is set to an empty string
+
+
+FORMAT SPECIFIERS:
+  This is the definition of a format specifier in EBNF:
+    digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+    number = digit, {digit}
+    format = "d" | "h" | "b"
+    format specifier = "{", [number], format, "}"
+
+  Let the value being formatted be called V
+
+  If "format" is "d", then V is represented as decimal
+  If it's "h", then V is represented as hexadecimal
+  if it's "b", then V is represented as binary
+
+  The representation is padded to the number of digits specified by "number"
+

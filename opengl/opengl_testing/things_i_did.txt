@@ -1,0 +1,1 @@
+Put the glad directory in /usr/include, so now there is /usr/include/glad and /usr/include/glad/glad.h

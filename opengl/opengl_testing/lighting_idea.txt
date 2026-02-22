@@ -1,0 +1,5 @@
+fragment shader receives:
+{
+	bool staticLightAtPos[16*16];
+	vec3 dynamicLights[10];
+}

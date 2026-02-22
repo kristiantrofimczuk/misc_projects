@@ -1,0 +1,2 @@
+physics engine that uses dozens of tiny axis aligned bounding boxes
+ragdolls can just be multiple of these, but tethered to eachother. a 3d model can then be somehow rendered with this information

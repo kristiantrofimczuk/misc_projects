@@ -1,0 +1,238 @@
+import struct
+import threading
+
+class NetData:
+    def __init__(self):
+        self.data_to_send = b""
+        self.received_data = b""
+
+    
+
+class Net:
+    network_channel_count = 0
+
+    network_channel_ids = {}
+
+
+
+    def __init__(self, socket):
+        self.socket = socket
+
+        self.closing = False
+
+        self.send_msg = b""
+        self.recv_msg = b""
+
+        self.listeners = {}
+
+
+        self.thread = threading.Thread(target=Net.connection_loop, args=(self,))
+        self.thread.daemon = True
+        self.thread.start()
+
+    def write_u8(self, u8):
+        assert u8 <= 255
+        self.send_msg += struct.pack("B", u8)
+
+    def write_u16(self, u16):
+        assert u16 <= 2**16 - 1
+        self.send_msg += struct.pack("!H", u16)
+
+    def write_u32(self, u32):
+        assert u32 <= 2**32 - 1
+        self.send_msg += struct.pack("!I", u32)
+
+    def write_u64(self, u64):
+        assert u64 <= 2**64 - 1
+        self.send_msg += struct.pack("!Q", u64)
+
+
+    def write_s8(self, s8):
+        assert s8 >= -128 and s8 <= 127
+        self.send_msg += struct.pack("b", s8)
+
+    def write_s16(self, s16):
+        assert s16 >= -(2**15) and s16 <= 2**15 - 1
+        self.send_msg += struct.pack("!h", s16)
+
+    def write_s32(self, s32):
+        assert s32 >= -(2**31) and s32 <= 2**31 - 1
+        self.send_msg += struct.pack("!i", s32)
+
+    def write_s64(self, s64):
+        assert s64 >= -(2**63) and s64 <= 2**63 - 1
+        self.send_msg += struct.pack("!q", s64)
+
+    def write_bool(self, boolean):
+        self.send_msg += struct.pack("?", boolean)
+
+    def write_float(self, f):
+        self.send_msg += struct.pack("!f", f)
+ 
+    def write_bytestr(bytestr):
+        assert len(bytestr) <= 255
+
+        self.send_msg += len(bytestr).to_bytes()
+        self.send_msg += bytestr
+
+    def write_string_utf8(self, string):
+        string_bytes = string.encode("utf-8")
+
+        assert len(string_bytes) <= 255
+
+        self.send_msg += len(string_bytes).to_bytes()
+        self.send_msg += string_bytes
+   
+    def write_point(self, point):
+        self.write_float(point[0])
+        self.write_float(point[1])
+
+    #def write_player(self, ply):
+    #    self.write_string_utf8(ply.username)
+    #    self.write_point(ply.pos)
+
+
+    def read_u8(self):
+        data = self.recv_msg[0]
+        self.recv_msg = self.recv_msg[1:]
+
+        return struct.unpack("B", data)[0]
+
+    def read_u16(self):
+        data = self.recv_msg[:2]
+        self.recv_msg = self.recv_msg[2:]
+
+        return struct.unpack("!H", data)[0]
+
+    def read_u32(self):
+        data = self.recv_msg[:4]
+        self.recv_msg = self.recv_msg[4:]
+
+        return struct.unpack("!I", data)[0]
+
+    def read_u64(self):
+        data = self.recv_msg[:8]
+        self.recv_msg = self.recv_msg[8:]
+
+        return struct.unpack("!Q", data)[0]
+
+
+    def read_s8(self):
+        data = self.recv_msg[0]
+        self.recv_msg = self.recv_msg[1:]
+
+        return struct.unpack("b", data)[0]
+
+    def read_s16(self):
+        data = self.recv_msg[:2]
+        self.recv_msg = self.recv_msg[2:]
+
+        return struct.unpack("!h", data)[0]
+
+    def read_s32(self):
+        data = self.recv_msg[:4]
+        self.recv_msg = self.recv_msg[4:]
+
+        return struct.unpack("!i", data)[0]
+
+    def read_s64(self):
+        data = self.recv_msg[:8]
+        self.recv_msg = self.recv_msg[8:]
+
+        return struct.unpack("!q", data)[0]
+
+    def read_float(self):
+        data = self.recv_msg[:4]
+        self.recv_msg = self.recv_msg[4:]
+
+        return struct.unpack("!f", data)[0]
+
+    def read_bool(self):
+        data = self.recv_msg[0]
+        self.recv_msg = self.recv_msg[1:]
+
+        return struct.unpack("?", data)[0]
+
+    def read_bytestr(self):
+        le = self.recv_msg[0]
+
+        bytestr = self.recv_msg[1:1+le]
+        self.recv_msg = self.recv_msg[1+le:]
+
+        return bytestr
+
+    def read_string_utf8(self):
+        le = self.recv_msg[0]
+
+        string_bytes = self.recv_msg[1:1+le]
+
+        string = string_bytes.decode("utf-8")
+
+        self.recv_msg = self.recv_msg[1+le:]
+
+        return string
+
+    def read_point(self):
+        return (self.read_float(), self.read_float())
+
+    #def read_player(self):
+    #    username = self.read_string_utf8()
+    #    pos = self.read_point()
+
+    #    return
+
+
+    def send(self, channel):
+        channel_id = Net.network_channel_ids[channel]
+        self.socket.sendall(channel_id.to_bytes() + self.send_msg)
+
+        self.send_msg = b""
+
+
+    def add_channel_listener(self, channel, callback):
+        channel_id = Net.network_channel_ids[channel]
+
+        if channel_id not in self.listeners:
+            self.listeners[channel_id] = []
+
+        self.listeners[channel_id].append(callback)
+
+
+    def stop(self):
+        self.closing = True
+
+
+    @staticmethod
+    def connection_loop(net):
+        while True:
+            if net.closing: return
+
+            recv_msg = net.socket.recv(1024)
+            if not recv_msg: continue
+            
+            channel_id = recv_msg[0]
+
+            if channel_id not in net.listeners: continue
+
+            net.recv_msg = recv_msg[1:]
+
+            for callback in net.listeners[channel_id]:
+                callback(net)
+
+            # error if the listener doesn't consume all the data
+            assert not net.recv_msg
+
+
+
+
+
+
+    @staticmethod
+    def add_network_channel(name):
+        assert name not in Net.network_channel_ids
+        assert Net.network_channel_count < 255
+
+        Net.network_channel_ids[name] = Net.network_channel_count
+        Net.network_channel_count += 1
+
+
